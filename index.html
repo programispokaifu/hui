@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>SIGNAL LOST</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at center, #1a0000 0%, #050505 75%);
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      color: #eee;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
+      z-index: 2000;
+    }
+    #mainBtn {
+      padding: 26px 64px;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: #fff;
+      background: #8b0000;
+      border: 3px solid #ff2a2a;
+      box-shadow: 0 0 30px rgba(255, 0, 0, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.8);
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000;
+      place-items: center;
+      z-index: 1500;
+      overflow: hidden;
+    }
+    #overlay.active {
+      display: grid;
+      animation: strobe 0.09s infinite, shake 0.12s infinite;
+    }
+    #staticCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    #popup {
+      position: relative;
+      z-index: 2;
+      background: rgba(8, 0, 0, 0.92);
+      border: 4px solid #ff1e1e;
+      padding: 48px 68px;
+      text-align: center;
+      box-shadow: 0 0 80px rgba(255, 0, 0, 0.9);
+    }
+    #meta {
+      font-size: 13px;
+      letter-spacing: 4px;
+      color: #ff7b7b;
+      margin-bottom: 14px;
+    }
+    #popup h1 {
+      color: #ff1e1e;
+      font-size: 56px;
+      margin: 0 0 28px;
+      letter-spacing: 7px;
+      text-shadow: -3px 0 #00ffff, 3px 0 #ff0055, 0 0 24px #ff0000;
+    }
+    #closeBtn {
+      padding: 12px 28px;
+      font-size: 16px;
+      background: #140000;
+      color: #ff9999;
+      border: 1px solid #ff3b3b;
+      cursor: pointer;
+    }
+    @keyframes strobe {
+      0% { filter: contrast(1.2) brightness(1); }
+      50% { filter: contrast(2.1) brightness(1.35); }
+      100% { filter: contrast(1.1) brightness(0.85); }
+    }
+    @keyframes shake {
+      0% { transform: translate(0, 0); }
+      50% { transform: translate(6px, -5px); }
+      100% { transform: translate(0, 0); }
+    }
+  </style>
+</head>
+<body>
+  <button id="mainBtn">НАЖМИ</button>
+  <div id="overlay">
+    <canvas id="staticCanvas"></canvas>
+    <div id="popup">
+      <div id="meta">REC ● CAM_04 // PROXIMITY ALERT</div>
+      <h1>ВЫ ОБНАРУЖЕНЫ</h1>
+      <button id="closeBtn">ПРЕРВАТЬ СИГНАЛ</button>
+    </div>
+  </div>
+  <script>
+    const mainBtn = document.getElementById('mainBtn');
+    const overlay = document.getElementById('overlay');
+    const closeBtn = document.getElementById('closeBtn');
+    const canvas = document.getElementById('staticCanvas');
+    const ctx2d = canvas.getContext('2d');
+    let audioCtx = null, noiseSrc = null, rafId = null;
+
+    function resizeCanvas() {
+      canvas.width = Math.floor(window.innerWidth / 3);
+      canvas.height = Math.floor(window.innerHeight / 3);
+    }
+    function drawStatic() {
+      const img = ctx2d.createImageData(canvas.width, canvas.height);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = Math.random() * 255;
+        const red = Math.random() < 0.22;
+        d[i] = red ? 255 : v;
+        d[i + 1] = red ? 20 : v;
+        d[i + 2] = red ? 20 : v;
+        d[i + 3] = 255;
+      }
+      ctx2d.putImageData(img, 0, 0);
+      rafId = requestAnimationFrame(drawStatic);
+    }
+    function startAudio() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = buf;
+      noiseSrc.loop = true;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.7;
+      noiseSrc.connect(gain).connect(audioCtx.destination);
+      noiseSrc.start();
+    }
+    function stopAudio() {
+      if (noiseSrc) { try { noiseSrc.stop(); } catch (_) {} noiseSrc.disconnect(); noiseSrc = null; }
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    }
+    mainBtn.addEventListener('click', () => {
+      resizeCanvas();
+      overlay.classList.add('active');
+      drawStatic();
+      startAudio();
+    });
+    closeBtn.addEventListener('click', () => {
+      overlay.classList.remove('active');
+      if (rafId) cancelAnimationFrame(rafId);
+      stopAudio();
+    });
+  </script>
+</body>
+</html>
